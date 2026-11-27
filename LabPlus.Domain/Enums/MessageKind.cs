@@ -1,8 +1,9 @@
 namespace LabPlus.Domain.Enums;
 
-public enum InputType
+public enum MessageKind
 {
     Text,
     Voice,
-    Image
+    File,
+    ResultCard
 }

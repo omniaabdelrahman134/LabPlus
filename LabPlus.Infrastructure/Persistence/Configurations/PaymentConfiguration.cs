@@ -13,6 +13,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Amount).HasPrecision(18, 2);
         builder.Property(x => x.PlatformShare).HasPrecision(18, 2);
+        builder.Property(x => x.ReceiptNo).HasMaxLength(20);
         builder.Property(x => x.GatewayRef).HasMaxLength(100);
         builder.Property(x => x.RefundReason).HasMaxLength(500);
 
@@ -22,6 +23,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
                .HasForeignKey(x => x.DecidedByAdminId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.AppointmentId, x.AttemptNo }).IsUnique();
+        builder.HasIndex(x => x.ReceiptNo).IsUnique().HasFilter("receipt_no IS NOT NULL");
         builder.HasIndex(x => x.GatewayRef);
     }
 }

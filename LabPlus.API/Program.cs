@@ -3,6 +3,7 @@ using LabPlus.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace LabPlus.API
 {
     public class Program

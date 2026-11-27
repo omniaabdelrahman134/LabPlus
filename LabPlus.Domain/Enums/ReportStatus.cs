@@ -4,6 +4,8 @@ public enum ReportStatus
 {
     Uploaded,
     Processing,
+    NeedsConfirmation,
     Analyzed,
+    Unreadable,
     Failed
 }

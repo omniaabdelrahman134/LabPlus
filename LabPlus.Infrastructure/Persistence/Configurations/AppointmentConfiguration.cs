@@ -14,6 +14,9 @@ public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
             // exactly ONE of Doctor / Lab
             t.HasCheckConstraint("ck_appointment_target",
                 "(doctor_id IS NOT NULL AND lab_id IS NULL) OR (doctor_id IS NULL AND lab_id IS NOT NULL)");
+            // a lab service only makes sense on a lab appointment
+            t.HasCheckConstraint("ck_appointment_lab_service",
+                "lab_service_id IS NULL OR lab_id IS NOT NULL");
             t.HasCheckConstraint("ck_appointment_rating",
                 "rating IS NULL OR (rating BETWEEN 1 AND 5)");
         });
@@ -33,11 +36,18 @@ public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
                .HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Lab).WithMany(l => l.Appointments)
                .HasForeignKey(x => x.LabId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.LabService).WithMany()
+               .HasForeignKey(x => x.LabServiceId).OnDelete(DeleteBehavior.Restrict);
 
-        // prevents double-booking the same doctor slot
+        // a doctor slot is held while the request is pending, accepted (awaiting payment) or confirmed
         builder.HasIndex(x => new { x.DoctorId, x.ScheduledAt })
                .IsUnique()
-               .HasFilter("doctor_id IS NOT NULL AND status IN ('Pending','Confirmed')");
+               .HasFilter("doctor_id IS NOT NULL AND status IN ('Pending','Accepted','Confirmed')");
+
+        // one booking per lab slot
+        builder.HasIndex(x => new { x.LabId, x.ScheduledAt })
+               .IsUnique()
+               .HasFilter("lab_id IS NOT NULL AND status IN ('Pending','Confirmed')");
 
         builder.HasIndex(x => new { x.PatientId, x.Status });
         builder.HasIndex(x => x.ExpiresAt);

@@ -3,8 +3,9 @@ namespace LabPlus.Domain.Enums;
 public enum AppointmentStatus
 {
     Pending,
-    Proposed,
+    Accepted,
     Confirmed,
+    Proposed,
     Rejected,
     Cancelled,
     Expired,

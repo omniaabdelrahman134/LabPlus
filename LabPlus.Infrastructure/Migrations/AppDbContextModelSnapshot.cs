@@ -3,20 +3,17 @@ using System;
 using LabPlus.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace LabPlus.Infrastructure.Persistence.Migrations
+namespace LabPlus.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261117203427_RenameIdentityTables")]
-    partial class RenameIdentityTables
+    partial class AppDbContextModelSnapshot : ModelSnapshot
     {
-        /// <inheritdoc />
-        protected override void BuildTargetModel(ModelBuilder modelBuilder)
+        protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
@@ -110,6 +107,10 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("lab_id");
 
+                    b.Property<Guid?>("LabServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lab_service_id");
+
                     b.Property<string>("MedicalNotes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -169,36 +170,38 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.HasIndex("ExpiresAt")
                         .HasDatabaseName("ix_appointments_expires_at");
 
-                    b.HasIndex("LabId")
-                        .HasDatabaseName("ix_appointments_lab_id");
+                    b.HasIndex("LabServiceId")
+                        .HasDatabaseName("ix_appointments_lab_service_id");
 
                     b.HasIndex("DoctorId", "ScheduledAt")
                         .IsUnique()
                         .HasDatabaseName("ix_appointments_doctor_id_scheduled_at")
-                        .HasFilter("doctor_id IS NOT NULL AND status IN ('Pending','Confirmed')");
+                        .HasFilter("doctor_id IS NOT NULL AND status IN ('Pending','Accepted','Confirmed')");
+
+                    b.HasIndex("LabId", "ScheduledAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_appointments_lab_id_scheduled_at")
+                        .HasFilter("lab_id IS NOT NULL AND status IN ('Pending','Confirmed')");
 
                     b.HasIndex("PatientId", "Status")
                         .HasDatabaseName("ix_appointments_patient_id_status");
 
                     b.ToTable("appointments", null, t =>
                         {
+                            t.HasCheckConstraint("ck_appointment_lab_service", "lab_service_id IS NULL OR lab_id IS NOT NULL");
+
                             t.HasCheckConstraint("ck_appointment_rating", "rating IS NULL OR (rating BETWEEN 1 AND 5)");
 
                             t.HasCheckConstraint("ck_appointment_target", "(doctor_id IS NOT NULL AND lab_id IS NULL) OR (doctor_id IS NULL AND lab_id IS NOT NULL)");
                         });
                 });
 
-            modelBuilder.Entity("LabPlus.Domain.Entities.ChatbotInteraction", b =>
+            modelBuilder.Entity("LabPlus.Domain.Entities.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    b.Property<string>("BotAnswer")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("bot_answer");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -208,50 +211,166 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("disclaimer_shown");
 
-                    b.Property<string>("InputType")
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<long?>("FileSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_size");
+
+                    b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
-                        .HasColumnName("input_type");
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("MedicalReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("medical_report_id");
+
+                    b.Property<string>("MimeType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("mime_type");
+
+                    b.Property<Guid?>("PatientDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_document_id");
+
+                    b.Property<string>("ResultPayload")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result_payload");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("role");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<int?>("VoiceDurationSec")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_duration_sec");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_messages");
+
+                    b.HasIndex("MedicalReportId")
+                        .HasDatabaseName("ix_chat_messages_medical_report_id");
+
+                    b.HasIndex("PatientDocumentId")
+                        .HasDatabaseName("ix_chat_messages_patient_document_id");
+
+                    b.HasIndex("SessionId", "CreatedAt")
+                        .HasDatabaseName("ix_chat_messages_session_id_created_at");
+
+                    b.ToTable("chat_messages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_message_attachment", "medical_report_id IS NULL OR patient_document_id IS NULL");
+                        });
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.ChatSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
 
-                    b.Property<string>("ReportReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("report_reason");
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("title");
 
-                    b.Property<bool>("ReportedIncorrect")
-                        .HasColumnType("boolean")
-                        .HasColumnName("reported_incorrect");
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
 
-                    b.Property<string>("ReviewStatus")
+                    b.HasKey("Id")
+                        .HasName("pk_chat_sessions");
+
+                    b.HasIndex("PatientId", "UpdatedAt")
+                        .HasDatabaseName("ix_chat_sessions_patient_id_updated_at");
+
+                    b.ToTable("chat_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.ConsultationMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
-                        .HasColumnName("review_status");
+                        .HasColumnName("kind");
 
-                    b.Property<Guid?>("ReviewedByAdminId")
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid>("SenderUserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("reviewed_by_admin_id");
+                        .HasColumnName("sender_user_id");
 
-                    b.Property<string>("UserQuestion")
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("user_question");
+                        .HasColumnName("text");
+
+                    b.Property<int?>("VoiceDurationSec")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_duration_sec");
 
                     b.HasKey("Id")
-                        .HasName("pk_chatbot_interactions");
+                        .HasName("pk_consultation_messages");
 
-                    b.HasIndex("ReviewedByAdminId")
-                        .HasDatabaseName("ix_chatbot_interactions_reviewed_by_admin_id");
+                    b.HasIndex("SenderUserId")
+                        .HasDatabaseName("ix_consultation_messages_sender_user_id");
 
-                    b.HasIndex("PatientId", "CreatedAt")
-                        .HasDatabaseName("ix_chatbot_interactions_patient_id_created_at");
+                    b.HasIndex("AppointmentId", "SentAt")
+                        .HasDatabaseName("ix_consultation_messages_appointment_id_sent_at");
 
-                    b.ToTable("chatbot_interactions", (string)null);
+                    b.ToTable("consultation_messages", (string)null);
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Doctor", b =>
@@ -270,15 +389,25 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(3,2)")
                         .HasColumnName("avg_rating");
 
+                    b.Property<string>("Bio")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("bio");
+
+                    b.Property<decimal?>("ChatFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("chat_fee");
+
                     b.Property<string>("ClinicAddress")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("clinic_address");
 
-                    b.Property<decimal>("ConsultationFee")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("consultation_fee");
+                    b.Property<string>("ClinicName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("clinic_name");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -306,10 +435,23 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("longitude");
 
+                    b.Property<string>("ProfilePhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("profile_photo_url");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("rejection_reason");
+
+                    b.Property<int>("ResponseWindowHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_window_hours");
+
+                    b.Property<int>("ReviewsCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reviews_count");
 
                     b.Property<string>("Specialty")
                         .IsRequired()
@@ -320,6 +462,15 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
+
+                    b.Property<decimal?>("VideoFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("video_fee");
+
+                    b.Property<int>("YearsOfExperience")
+                        .HasColumnType("integer")
+                        .HasColumnName("years_of_experience");
 
                     b.HasKey("Id")
                         .HasName("pk_doctors");
@@ -338,7 +489,78 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_doctors_user_id");
 
-                    b.ToTable("doctors", (string)null);
+                    b.ToTable("doctors", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_doctor_response_window", "response_window_hours IN (6, 12, 24)");
+                        });
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.DoctorAvailability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DayOfWeek")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("day_of_week");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_open");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.HasKey("Id")
+                        .HasName("pk_doctor_availability");
+
+                    b.HasIndex("DoctorId", "DayOfWeek", "StartTime")
+                        .IsUnique()
+                        .HasDatabaseName("ix_doctor_availability_doctor_id_day_of_week_start_time");
+
+                    b.ToTable("doctor_availability", (string)null);
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.FollowUp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_follow_ups");
+
+                    b.HasIndex("PatientId", "Date")
+                        .HasDatabaseName("ix_follow_ups_patient_id_date");
+
+                    b.ToTable("follow_ups", (string)null);
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Lab", b =>
@@ -357,6 +579,21 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ApprovedByAdminId")
                         .HasColumnType("uuid")
                         .HasColumnName("approved_by_admin_id");
+
+                    b.Property<decimal>("AvgRating")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)")
+                        .HasColumnName("avg_rating");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<TimeOnly?>("ClosingTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("closing_time");
 
                     b.Property<string>("LabType")
                         .IsRequired()
@@ -390,10 +627,27 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
+                    b.Property<bool>("OffersHomeSampling")
+                        .HasColumnType("boolean")
+                        .HasColumnName("offers_home_sampling");
+
+                    b.Property<TimeOnly?>("OpeningTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("opening_time");
+
+                    b.Property<string>("ProfilePhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("profile_photo_url");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("rejection_reason");
+
+                    b.Property<int>("ReviewsCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reviews_count");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -404,6 +658,9 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ApprovedByAdminId")
                         .HasDatabaseName("ix_labs_approved_by_admin_id");
+
+                    b.HasIndex("City")
+                        .HasDatabaseName("ix_labs_city");
 
                     b.HasIndex("LicenseNo")
                         .IsUnique()
@@ -416,6 +673,47 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.ToTable("labs", (string)null);
                 });
 
+            modelBuilder.Entity("LabPlus.Domain.Entities.LabService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<Guid>("LabId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lab_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PrepInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("prep_instructions");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_services");
+
+                    b.HasIndex("LabId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_services_lab_id_name");
+
+                    b.ToTable("lab_services", (string)null);
+                });
+
             modelBuilder.Entity("LabPlus.Domain.Entities.MedicalReport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -426,6 +724,10 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Property<string>("AnalysisResult")
                         .HasColumnType("jsonb")
                         .HasColumnName("analysis_result");
+
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
 
                     b.Property<string>("FileType")
                         .IsRequired()
@@ -467,25 +769,6 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
 
-                    b.Property<string>("ReportReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("report_reason");
-
-                    b.Property<bool>("ReportedIncorrect")
-                        .HasColumnType("boolean")
-                        .HasColumnName("reported_incorrect");
-
-                    b.Property<string>("ReviewStatus")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("review_status");
-
-                    b.Property<Guid?>("ReviewedByAdminId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reviewed_by_admin_id");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -499,11 +782,11 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_medical_reports");
 
+                    b.HasIndex("AppointmentId")
+                        .HasDatabaseName("ix_medical_reports_appointment_id");
+
                     b.HasIndex("LabId")
                         .HasDatabaseName("ix_medical_reports_lab_id");
-
-                    b.HasIndex("ReviewedByAdminId")
-                        .HasDatabaseName("ix_medical_reports_reviewed_by_admin_id");
 
                     b.HasIndex("PatientId", "UploadDate")
                         .HasDatabaseName("ix_medical_reports_patient_id_upload_date");
@@ -559,6 +842,15 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("subject");
 
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("target_type");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -586,18 +878,13 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("CriticalAlertsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("critical_alerts_enabled");
+
                     b.Property<DateOnly?>("DateOfBirth")
                         .HasColumnType("date")
                         .HasColumnName("date_of_birth");
-
-                    b.Property<DateOnly?>("FollowUpDate")
-                        .HasColumnType("date")
-                        .HasColumnName("follow_up_date");
-
-                    b.Property<string>("FollowUpNote")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("follow_up_note");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -610,6 +897,10 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("gender");
 
+                    b.Property<bool>("InAppRemindersEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_app_reminders_enabled");
+
                     b.Property<DateOnly?>("NextTestDueDate")
                         .HasColumnType("date")
                         .HasColumnName("next_test_due_date");
@@ -620,6 +911,10 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("package_status");
 
+                    b.Property<int>("ReminderFrequencyMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("reminder_frequency_months");
+
                     b.Property<bool>("RemindersEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("reminders_enabled");
@@ -628,6 +923,10 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<bool>("WeeklySummaryEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("weekly_summary_enabled");
+
                     b.HasKey("Id")
                         .HasName("pk_patients");
 
@@ -635,7 +934,10 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_patients_user_id");
 
-                    b.ToTable("patients", (string)null);
+                    b.ToTable("patients", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_patient_reminder_frequency", "reminder_frequency_months IN (1, 2, 3)");
+                        });
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.PatientDocument", b =>
@@ -660,8 +962,8 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("DocType")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("doc_type");
 
                     b.Property<string>("FileUrl")
@@ -678,25 +980,6 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
 
-                    b.Property<string>("ReportReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("report_reason");
-
-                    b.Property<bool>("ReportedIncorrect")
-                        .HasColumnType("boolean")
-                        .HasColumnName("reported_incorrect");
-
-                    b.Property<string>("ReviewStatus")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("review_status");
-
-                    b.Property<Guid?>("ReviewedByAdminId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reviewed_by_admin_id");
-
                     b.Property<Guid?>("SharedAppointmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("shared_appointment_id");
@@ -707,9 +990,6 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_patient_documents");
-
-                    b.HasIndex("ReviewedByAdminId")
-                        .HasDatabaseName("ix_patient_documents_reviewed_by_admin_id");
 
                     b.HasIndex("SharedAppointmentId")
                         .HasDatabaseName("ix_patient_documents_shared_appointment_id");
@@ -758,6 +1038,11 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("platform_share");
 
+                    b.Property<string>("ReceiptNo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("receipt_no");
+
                     b.Property<string>("RefundDecision")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -784,11 +1069,94 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.HasIndex("GatewayRef")
                         .HasDatabaseName("ix_payments_gateway_ref");
 
+                    b.HasIndex("ReceiptNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_receipt_no")
+                        .HasFilter("receipt_no IS NOT NULL");
+
                     b.HasIndex("AppointmentId", "AttemptNo")
                         .IsUnique()
                         .HasDatabaseName("ix_payments_appointment_id_attempt_no");
 
                     b.ToTable("payments", (string)null);
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.ReviewItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CorrectedValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("corrected_value");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_admin_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("target_type");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_review_items");
+
+                    b.HasIndex("PatientId")
+                        .HasDatabaseName("ix_review_items_patient_id");
+
+                    b.HasIndex("ReviewedByAdminId")
+                        .HasDatabaseName("ix_review_items_reviewed_by_admin_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_review_items_status_created_at");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("ix_review_items_target_type_target_id");
+
+                    b.ToTable("review_items", (string)null);
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.TestValue", b =>
@@ -905,6 +1273,12 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean")
                         .HasColumnName("phone_number_confirmed");
+
+                    b.Property<string>("PreferredLanguage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("preferred_language");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text")
@@ -1118,6 +1492,12 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_appointments_labs_lab_id");
 
+                    b.HasOne("LabPlus.Domain.Entities.LabService", "LabService")
+                        .WithMany()
+                        .HasForeignKey("LabServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appointments_lab_services_lab_service_id");
+
                     b.HasOne("LabPlus.Domain.Entities.Patient", "Patient")
                         .WithMany("Appointments")
                         .HasForeignKey("PatientId")
@@ -1129,27 +1509,68 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Lab");
 
+                    b.Navigation("LabService");
+
                     b.Navigation("Patient");
                 });
 
-            modelBuilder.Entity("LabPlus.Domain.Entities.ChatbotInteraction", b =>
+            modelBuilder.Entity("LabPlus.Domain.Entities.ChatMessage", b =>
+                {
+                    b.HasOne("LabPlus.Domain.Entities.MedicalReport", "MedicalReport")
+                        .WithMany()
+                        .HasForeignKey("MedicalReportId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_chat_messages_medical_reports_medical_report_id");
+
+                    b.HasOne("LabPlus.Domain.Entities.PatientDocument", "PatientDocument")
+                        .WithMany()
+                        .HasForeignKey("PatientDocumentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_chat_messages_patient_documents_patient_document_id");
+
+                    b.HasOne("LabPlus.Domain.Entities.ChatSession", "Session")
+                        .WithMany("Messages")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_messages_chat_sessions_session_id");
+
+                    b.Navigation("MedicalReport");
+
+                    b.Navigation("PatientDocument");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.ChatSession", b =>
                 {
                     b.HasOne("LabPlus.Domain.Entities.Patient", "Patient")
-                        .WithMany("ChatInteractions")
+                        .WithMany("ChatSessions")
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_chatbot_interactions_patients_patient_id");
-
-                    b.HasOne("LabPlus.Domain.Entities.Admin", "ReviewedByAdmin")
-                        .WithMany()
-                        .HasForeignKey("ReviewedByAdminId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_chatbot_interactions_admins_reviewed_by_admin_id");
+                        .HasConstraintName("fk_chat_sessions_patients_patient_id");
 
                     b.Navigation("Patient");
+                });
 
-                    b.Navigation("ReviewedByAdmin");
+            modelBuilder.Entity("LabPlus.Domain.Entities.ConsultationMessage", b =>
+                {
+                    b.HasOne("LabPlus.Domain.Entities.Appointment", "Appointment")
+                        .WithMany("Messages")
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consultation_messages_appointments_appointment_id");
+
+                    b.HasOne("LabPlus.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consultation_messages_users_sender_user_id");
+
+                    b.Navigation("Appointment");
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Doctor", b =>
@@ -1170,6 +1591,30 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Navigation("ApprovedByAdmin");
                 });
 
+            modelBuilder.Entity("LabPlus.Domain.Entities.DoctorAvailability", b =>
+                {
+                    b.HasOne("LabPlus.Domain.Entities.Doctor", "Doctor")
+                        .WithMany("Availability")
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_doctor_availability_doctors_doctor_id");
+
+                    b.Navigation("Doctor");
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.FollowUp", b =>
+                {
+                    b.HasOne("LabPlus.Domain.Entities.Patient", "Patient")
+                        .WithMany("FollowUps")
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_follow_ups_patients_patient_id");
+
+                    b.Navigation("Patient");
+                });
+
             modelBuilder.Entity("LabPlus.Domain.Entities.Lab", b =>
                 {
                     b.HasOne("LabPlus.Domain.Entities.Admin", "ApprovedByAdmin")
@@ -1188,8 +1633,26 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Navigation("ApprovedByAdmin");
                 });
 
+            modelBuilder.Entity("LabPlus.Domain.Entities.LabService", b =>
+                {
+                    b.HasOne("LabPlus.Domain.Entities.Lab", "Lab")
+                        .WithMany("Services")
+                        .HasForeignKey("LabId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lab_services_labs_lab_id");
+
+                    b.Navigation("Lab");
+                });
+
             modelBuilder.Entity("LabPlus.Domain.Entities.MedicalReport", b =>
                 {
+                    b.HasOne("LabPlus.Domain.Entities.Appointment", "Appointment")
+                        .WithMany("SharedReports")
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_medical_reports_appointments_appointment_id");
+
                     b.HasOne("LabPlus.Domain.Entities.Lab", "Lab")
                         .WithMany("MedicalReports")
                         .HasForeignKey("LabId")
@@ -1203,17 +1666,11 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_medical_reports_patients_patient_id");
 
-                    b.HasOne("LabPlus.Domain.Entities.Admin", "ReviewedByAdmin")
-                        .WithMany()
-                        .HasForeignKey("ReviewedByAdminId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_medical_reports_admins_reviewed_by_admin_id");
+                    b.Navigation("Appointment");
 
                     b.Navigation("Lab");
 
                     b.Navigation("Patient");
-
-                    b.Navigation("ReviewedByAdmin");
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Notification", b =>
@@ -1253,12 +1710,6 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_patient_documents_patients_patient_id");
 
-                    b.HasOne("LabPlus.Domain.Entities.Admin", "ReviewedByAdmin")
-                        .WithMany()
-                        .HasForeignKey("ReviewedByAdminId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_patient_documents_admins_reviewed_by_admin_id");
-
                     b.HasOne("LabPlus.Domain.Entities.Appointment", "SharedAppointment")
                         .WithMany("SharedDocuments")
                         .HasForeignKey("SharedAppointmentId")
@@ -1266,8 +1717,6 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_patient_documents_appointments_shared_appointment_id");
 
                     b.Navigation("Patient");
-
-                    b.Navigation("ReviewedByAdmin");
 
                     b.Navigation("SharedAppointment");
                 });
@@ -1290,6 +1739,26 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("DecidedByAdmin");
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.ReviewItem", b =>
+                {
+                    b.HasOne("LabPlus.Domain.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_items_patients_patient_id");
+
+                    b.HasOne("LabPlus.Domain.Entities.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_review_items_admins_reviewed_by_admin_id");
+
+                    b.Navigation("Patient");
+
+                    b.Navigation("ReviewedByAdmin");
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.TestValue", b =>
@@ -1363,14 +1832,25 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Appointment", b =>
                 {
+                    b.Navigation("Messages");
+
                     b.Navigation("Payments");
 
                     b.Navigation("SharedDocuments");
+
+                    b.Navigation("SharedReports");
+                });
+
+            modelBuilder.Entity("LabPlus.Domain.Entities.ChatSession", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Doctor", b =>
                 {
                     b.Navigation("Appointments");
+
+                    b.Navigation("Availability");
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.Lab", b =>
@@ -1378,6 +1858,8 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                     b.Navigation("Appointments");
 
                     b.Navigation("MedicalReports");
+
+                    b.Navigation("Services");
                 });
 
             modelBuilder.Entity("LabPlus.Domain.Entities.MedicalReport", b =>
@@ -1389,9 +1871,11 @@ namespace LabPlus.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Appointments");
 
-                    b.Navigation("ChatInteractions");
+                    b.Navigation("ChatSessions");
 
                     b.Navigation("Documents");
+
+                    b.Navigation("FollowUps");
 
                     b.Navigation("MedicalReports");
                 });

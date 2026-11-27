@@ -9,10 +9,10 @@ public class PatientConfiguration : IEntityTypeConfiguration<Patient>
 {
     public void Configure(EntityTypeBuilder<Patient> builder)
     {
-        builder.ToTable("patients");
+        builder.ToTable("patients", t =>
+            t.HasCheckConstraint("ck_patient_reminder_frequency", "reminder_frequency_months IN (1, 2, 3)"));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.FullName).IsRequired().HasMaxLength(150);
-        builder.Property(x => x.FollowUpNote).HasMaxLength(1000);
 
         builder.HasOne<ApplicationUser>().WithOne()
                .HasForeignKey<Patient>(x => x.UserId)

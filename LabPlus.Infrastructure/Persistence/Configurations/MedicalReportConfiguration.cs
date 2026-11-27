@@ -14,14 +14,13 @@ public class MedicalReportConfiguration : IEntityTypeConfiguration<MedicalReport
         builder.Property(x => x.FileUrl).IsRequired().HasMaxLength(500);
         builder.Property(x => x.FileType).IsRequired().HasMaxLength(50);
         builder.Property(x => x.AnalysisResult).HasColumnType("jsonb");
-        builder.Property(x => x.ReportReason).HasMaxLength(500);
 
         builder.HasOne(x => x.Patient).WithMany(p => p.MedicalReports)
                .HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Lab).WithMany(l => l.MedicalReports)
                .HasForeignKey(x => x.LabId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne(x => x.ReviewedByAdmin).WithMany()
-               .HasForeignKey(x => x.ReviewedByAdminId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.Appointment).WithMany(a => a.SharedReports)
+               .HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(x => new { x.PatientId, x.UploadDate });
         builder.HasQueryFilter(x => !x.IsDeleted);   // soft delete

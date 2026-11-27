@@ -14,8 +14,8 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
         builder.Property(x => x.NotifType).IsRequired().HasMaxLength(50);
         builder.Property(x => x.Subject).IsRequired().HasMaxLength(200);
         builder.Property(x => x.Body).IsRequired().HasColumnType("text");
+        builder.Property(x => x.TargetType).HasMaxLength(50);
 
-        // receiver can be any role -> one FK to the Identity user
         builder.HasOne<ApplicationUser>().WithMany()
                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(x => x.SentByAdmin).WithMany()
