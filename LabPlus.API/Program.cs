@@ -1,3 +1,4 @@
+using LabPlus.Infrastructure.Persistence.Seed;
 using LabPlus.Infrastructure.Identity;
 using LabPlus.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -34,6 +35,13 @@ namespace LabPlus.API
                 .AddEntityFrameworkStores<AppDbContext>();
 
             var app = builder.Build();
+            // ===== Seed data (roles + first admin) =====
+            DbSeeder.SeedAsync(
+                app.Services,
+                builder.Configuration["Seed:AdminEmail"],
+                builder.Configuration["Seed:AdminPassword"],
+                builder.Configuration["Seed:AdminName"] ?? "System Admin")
+                .GetAwaiter().GetResult();
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
